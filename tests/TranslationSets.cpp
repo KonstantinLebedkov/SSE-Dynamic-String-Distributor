@@ -84,3 +84,4 @@ int main(int argc, char** argv)
 	}
 	std::cout << files << " matching files, " << total << " entries, " << invalid << " rejected by both\n";
 }
+

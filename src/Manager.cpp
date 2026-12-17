@@ -404,7 +404,7 @@ void Manager::parseTranslationFiles()
 	else
 		SKSE::log::info("Translation language: {}", language);
 
-	SKSE::log::info("Translation sets: full/light");
+	SKSE::log::info("Translation sets: full/light (patch 1.1.0)");
 	const auto folders = processFolders();
 	for (const auto& folder : folders)
 	{
