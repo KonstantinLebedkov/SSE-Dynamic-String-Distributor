@@ -1,4 +1,5 @@
 #include "Manager.h"
+#include "VMADRuntime.h"
 #include "TranslationFiles.h"
 #include "Utils.h"
 #include "StrHelper.h"
@@ -250,6 +251,12 @@ void Manager::processEntry(ParseData& entry, const std::string& file)
 	}
 
 	const auto runtimeFormID = Utils::getRuntimeFormID(plugin, formID);
+	if (entry.type == "VMAD")
+	{
+		if (!VMADRuntime::queue(runtimeFormID, entry))
+			SKSE::log::warn("Skipped VMAD entry {} in {}", entry.form_id, file);
+		return;
+	}
 	if (m_debugInfo)
 	{
 		entry.string.insert(0, std::format("Debug Info: {:08X}|{}| ", runtimeFormID, plugin->GetFilename()));
@@ -388,6 +395,7 @@ void Manager::parseTranslationFiles()
 	clib_util::Timer timer;
 	timer.start();
 
+	VMADRuntime::pending.clear();
 	m_constTranslation.clear();
 	m_runtimeMap1.clear();
 	m_runtimeMap2.clear();
@@ -404,7 +412,7 @@ void Manager::parseTranslationFiles()
 	else
 		SKSE::log::info("Translation language: {}", language);
 
-	SKSE::log::info("Translation sets: full/light (patch 1.1.0)");
+	SKSE::log::info("Translation sets: full/light (DSDE 1.1.1 VMAD)");
 	const auto folders = processFolders();
 	for (const auto& folder : folders)
 	{
@@ -434,6 +442,7 @@ void Manager::parseTranslationFiles()
 		}
 	}
 
+	VMADRuntime::publish();
 	m_loadOrder.clear();
 
 	timer.stop();

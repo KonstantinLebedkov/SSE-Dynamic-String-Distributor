@@ -20,6 +20,7 @@ struct ParseData
 	std::optional<std::string> plugin;
 	glz::raw_json_view plugin_type{};
 	glz::raw_json_view translations{};
+	glz::raw_json_view vmad{};
 };
 
 namespace TranslationSets
