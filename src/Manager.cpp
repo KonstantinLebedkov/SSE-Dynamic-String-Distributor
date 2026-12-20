@@ -1,4 +1,5 @@
 #include "Manager.h"
+#include "Pex.h"
 #include "VMADRuntime.h"
 #include "Utils.h"
 #include "StrHelper.h"
@@ -252,6 +253,37 @@ const char* Manager::getTranslation(const RE::FormID formID, const std::uint32_t
 	return str;
 }
 
+static std::string scriptLanguage()
+{
+	const auto ini = RE::INISettingCollection::GetSingleton();
+	const auto setting = ini ? ini->GetSetting("sLanguage:General") : nullptr;
+	if (!setting || setting->GetType() != RE::Setting::Type::kString || !setting->data.s)
+		return {};
+
+	std::string language = setting->data.s;
+	if (language.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos)
+		return {};
+	return REX::STR::TO_LOWER(language);
+}
+
+void Manager::loadScriptTranslations(bool early)
+{
+	const auto language = scriptLanguage();
+	if (early && language.empty())
+		return;
+	auto files = processFiles("PEX");
+	if (!language.empty())
+	{
+		auto localized = processFiles("PEX/Languages/" + language);
+		files.insert(files.begin(), localized.begin(), localized.end());
+		std::ranges::stable_sort(files, [](const auto& a, const auto& b) {
+			const auto name = [](const auto& path) { return path.c_str() + (path.find_last_of("/\\") + 1); };
+			return _stricmp(name(a), name(b)) > 0;
+		});
+	}
+	Pex::install(language, files);
+}
+
 void Manager::parseTranslationFiles()
 {
 	REX::FTimer timer;
@@ -265,6 +297,7 @@ void Manager::parseTranslationFiles()
 
 	enumerateLoadOrder();
 
+	loadScriptTranslations();
 	const auto folders = processFolders();
 	for (const auto& folder : folders)
 	{

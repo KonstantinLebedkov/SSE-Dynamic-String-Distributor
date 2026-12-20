@@ -9,6 +9,7 @@ public:
 	bool isDebugLogEnabled() const noexcept { return m_debugLog; }
 	float getTimeInterval() const noexcept { return m_updateInterval; }
 
+	void loadScriptTranslations(bool early = false);
 	void parseTranslationFiles();
 	void runConstTranslation();
 	void reloadConstTranslation(RE::TESForm* form, RE::TESObjectREFR* ref);

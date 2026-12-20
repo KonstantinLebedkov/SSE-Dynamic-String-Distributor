@@ -19,6 +19,7 @@ void MessageListener(SKSE::MessagingInterface::Message* message)
 		}
 
 		Hook::InstallHooks();
+		Manager::GetSingleton()->loadScriptTranslations(true);
 	}
 	break;
 	case SKSE::MessagingInterface::kDataLoaded:
