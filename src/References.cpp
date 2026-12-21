@@ -1,6 +1,7 @@
 #include "Manager.h"
 #include "RefreshEvents.h"
 #include "Utils.h"
+#include <chrono>
 
 namespace
 {
@@ -30,7 +31,7 @@ namespace
 
 void Manager::installReferenceEvents()
 {
-	if (m_updateInterval <= 0.0f)
+	if (m_updateInterval <= 0.0f || !hasConditionalTranslations())
 		return;
 
 	static LoadedSink sink;
@@ -45,8 +46,12 @@ void Manager::resetReferences()
 	reset = true;
 }
 
-void Manager::refreshReferences()
+void Manager::refreshReferences(bool due)
 {
+	static std::vector<RE::FormID> seed;
+	static std::size_t offset{};
+	static bool polling{};
+	static RE::FormID cursor{};
 	static RE::FormID lastCell{};
 	static bool wasInterior{};
 	auto player = RE::PlayerCharacter::GetSingleton();
@@ -54,6 +59,13 @@ void Manager::refreshReferences()
 	auto tes = RE::TES::GetSingleton();
 	if (!tes || !cell || !cell->IsAttached())
 		return;
+
+	const bool entered = lastCell != cell->formID;
+	if (!due && !entered && !polling && offset == seed.size() && !events.waiting() && !reset)
+		return;
+
+	using Clock = std::chrono::steady_clock;
+	const auto deadline = Clock::now() + std::chrono::microseconds{ 750 };
 
 	// Keep only IDs between updates. Resolve references on the game thread.
 	const auto resolve = [cell](RE::FormID id) {
@@ -67,7 +79,6 @@ void Manager::refreshReferences()
 		return ref;
 	};
 
-	std::vector<RE::FormID> seed;
 	const auto collect = [&](RE::TESObjectREFR* ref) {
 		if (supportsConditions(ref))
 			seed.push_back(ref->formID);
@@ -78,40 +89,96 @@ void Manager::refreshReferences()
 	if (reset.exchange(false) || recover || (wasInterior && !cell->IsInteriorCell()))
 	{
 		tracked.clear();
+		seed.clear();
+		offset = 0;
+		polling = false;
 		tes->ForEachReference(collect);
 	}
 	else if (cell->formID != lastCell)
 	{
 		// Teleports can reuse references without object-load events.
 		if (cell->IsInteriorCell())
+		{
 			tracked.clear();
+			seed.clear();
+			offset = 0;
+			polling = false;
+		}
 		cell->ForEachReference(collect);
 	}
 	lastCell = cell->formID;
 	wasInterior = cell->IsInteriorCell();
 
 	const auto index = [&](RE::FormID id) {
-		if (const auto ref = resolve(id); ref && m_constTranslation.contains(Utils::getSourceFormID(ref)))
-			tracked.track(id, ref->GetBaseObject()->formID);
-	};
-	for (const auto id : seed)
-		index(id);
+		const auto ref = resolve(id);
+		if (!ref)
+			return;
+		const auto source = Utils::getSourceFormID(ref);
+		if (!source || isPlayer(source))
+			return;
 
-	Refresh::Change change{};
-	while (events.pop(change))
+		const auto [begin, end] = m_constTranslation.equal_range(source);
+		for (auto it = begin; it != end; ++it)
+		{
+			if (it->second.conditions)
+			{
+				tracked.track(id, ref->GetBaseObject()->formID);
+				break;
+			}
+		}
+	};
+	// Resume by ID. Never retain a game pointer or an iterator across frames.
+	if (due && !polling)
 	{
-		tracked.erase(change.id);
-		if (change.loaded)
-			index(change.id);
+		cursor = 0;
+		polling = true;
 	}
 
-	RE::FormID cursor{}, id{};
-	while (tracked.next(cursor, id))
+	unsigned remaining = 128;
+	while (remaining && offset < seed.size() && Clock::now() < deadline)
 	{
-		auto ref = resolve(id);
-		if (ref && ref->GetBaseObject()->formID == cursor)
-			updateConditions(ref);
+		const auto id = seed[offset++];
+		--remaining;
+		if (!events.changed(id))
+			index(id);
+	}
+	if (offset != seed.size())
+		return;
+	seed.clear();
+	offset = 0;
+
+	unsigned updates = 0;
+	static bool preferEvent = true;
+	while (remaining && updates < 32 && Clock::now() < deadline)
+	{
+		Refresh::Change change{};
+		RE::FormID id{};
+		if ((preferEvent || !polling) && events.pop(change))
+		{
+			preferEvent = false;
+			tracked.erase(change.id);
+			if (change.loaded)
+				index(change.id);
+		}
+		else if (polling)
+		{
+			preferEvent = true;
+			if (!tracked.next(cursor, id))
+			{
+				polling = false;
+				continue;
+			}
+			auto ref = resolve(id);
+			if (!events.changed(id) && ref && ref->GetBaseObject()->formID == cursor)
+			{
+				updateConditions(ref);
+				++updates;
+			}
+			else
+				tracked.erase(id);
+		}
 		else
-			tracked.erase(id);
+			break;
+		--remaining;
 	}
 }

@@ -19,7 +19,7 @@ public:
 	void updateConditions(RE::TESObjectREFR* ref);
 	void installReferenceEvents();
 	void resetReferences();
-	void refreshReferences();
+	void refreshReferences(bool due);
 
 private:
 	inline static constexpr const char* DSD_PATH = "Data/SKSE/Plugins/DynamicStringDistributor";
