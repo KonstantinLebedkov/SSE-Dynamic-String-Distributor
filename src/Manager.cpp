@@ -237,6 +237,7 @@ void Manager::parseTranslationFiles()
 	REX::FTimer timer;
 	timer.Start();
 
+	REX::INFO("Translation sets: full/light (DSDE 1.2.0 VMAD)");
 	VMADRuntime::pending.clear();
 	m_constTranslation.clear();
 	m_hasConditionalTranslations = false;
