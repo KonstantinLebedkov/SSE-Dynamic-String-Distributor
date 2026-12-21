@@ -3,16 +3,18 @@
 
 namespace StrHelper
 {
-	static void updateCrosshairs()
+	static void updateCrosshairs(bool* pendingCrosshair)
 	{
-		if (const auto pl = RE::PlayerCharacter::GetSingleton())
+		if (pendingCrosshair)
+			*pendingCrosshair = true;
+		else if (const auto pl = RE::PlayerCharacter::GetSingleton())
 		{
 			// the game updates the crosshair text once in the next player update, no matter how often we set this
 			pl->GetPlayerFlags().shouldUpdateCrosshair = true;
 		}
 	}
 
-	void fixedStringChange(RE::BSFixedString& to, const char* str, bool update)
+	void fixedStringChange(RE::BSFixedString& to, const char* str, bool update, bool* pendingCrosshair)
 	{
 		if (!str)
 			return;
@@ -23,7 +25,7 @@ namespace StrHelper
 
 		if (update)
 		{
-			updateCrosshairs();
+			updateCrosshairs(pendingCrosshair);
 		}
 	}
 
@@ -177,7 +179,7 @@ namespace StrHelper
 		}
 	}
 
-	void setActivateOverrideStrings(RE::TESForm* form, ConstData& entry, RE::TESObjectREFR* ref)
+	void setActivateOverrideStrings(RE::TESForm* form, ConstData& entry, RE::TESObjectREFR* ref, bool* pendingCrosshair)
 	{
 		auto& overrideMap = RE::getActivateTextOverrideMap();
 
@@ -202,7 +204,7 @@ namespace StrHelper
 
 		if (update)
 		{
-			updateCrosshairs();
+			updateCrosshairs(pendingCrosshair);
 		}
 	}
 
