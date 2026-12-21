@@ -147,6 +147,7 @@ void Manager::refreshReferences(bool due)
 	seed.clear();
 	offset = 0;
 
+	bool pendingCrosshair = false;
 	unsigned updates = 0;
 	static bool preferEvent = true;
 	while (remaining && updates < 32 && Clock::now() < deadline)
@@ -171,7 +172,7 @@ void Manager::refreshReferences(bool due)
 			auto ref = resolve(id);
 			if (!events.changed(id) && ref && ref->GetBaseObject()->formID == cursor)
 			{
-				updateConditions(ref);
+				updateConditions(ref, &pendingCrosshair);
 				++updates;
 			}
 			else
@@ -181,4 +182,7 @@ void Manager::refreshReferences(bool due)
 			break;
 		--remaining;
 	}
+
+	if (pendingCrosshair)
+		player->GetPlayerFlags().shouldUpdateCrosshair = true;
 }
